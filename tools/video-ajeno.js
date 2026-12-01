@@ -15,7 +15,7 @@ const { TwitterApi } = require('twitter-api-v2');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 // ids ya conocidos: ahorran una lectura por cuenta
-const IDS = { sc_espn: '524531680' };
+const IDS = { sc_espn: '524531680', tntsportsar: '854784383982723072' };
 
 function cliente() {
   const { X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET } = process.env;
@@ -61,8 +61,40 @@ async function publicar() {
   const tuit = `${texto} https://x.com/${m[1]}/status/${m[2]}/video/1`;
   console.log(tuit);
   if (args.includes('--probar')) return console.log('(prueba: no se publicó)');
-  const r = await cliente().v2.tweet({ text: tuit });
-  console.log('PUBLICADO https://x.com/i/status/' + (r.data && r.data.id));
+  const client = cliente();
+  const r = await client.v2.tweet({ text: tuit });
+  const id = r.data && r.data.id;
+  console.log('PUBLICADO https://x.com/i/status/' + id);
+  if (id) await comprobar(client, id, m[2]);
+}
+
+// Lo que se ve de un tuit, por fxtwitter: 'video', 'sin-video', 'no-existe' o 'no-se' (no respondió: no prueba nada).
+async function estado(id) {
+  try {
+    const r = await fetch('https://api.fxtwitter.com/status/' + id, { signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    if (j.code === 404) return 'no-existe';
+    if (j.code !== 200 || !j.tweet) return 'no-se';
+    return ((j.tweet.media && j.tweet.media.all) || []).some(x => x.type === 'video') ? 'video' : 'sin-video';
+  } catch { return 'no-se'; }
+}
+
+// El tuit recién publicado tiene que mostrar el video. Si TNT borró el suyo, el nuestro queda con el link pelado y
+// se borra. Solo se borra ESE tuit y con las dos pruebas a la vez, 3 veces seguidas: el nuestro sin video y el
+// original borrado. Ante cualquier duda queda publicado y se avisa.
+async function comprobar(client, id, original) {
+  let roto = 0;
+  for (let i = 0; i < 8; i++) {
+    await new Promise(ok => setTimeout(ok, 8000));
+    const nuestro = await estado(id);
+    if (nuestro === 'video') return console.log('VIDEO_OK ' + id);
+    roto = nuestro === 'sin-video' && await estado(original) === 'no-existe' ? roto + 1 : 0;
+    if (roto === 3) {
+      await client.v2.deleteTweet(id);
+      return console.log('BORRADO_SIN_VIDEO ' + id + ' (el original ' + original + ' ya no existe)');
+    }
+  }
+  console.log('REVISAR ' + id + ': no se pudo confirmar que se vea el video; no se borró');
 }
 
 async function borrar() {

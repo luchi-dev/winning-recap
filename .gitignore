@@ -27,3 +27,6 @@
 !/tools/captions-brief.md
 !/tools/captions-ganadores-brief.md
 !/tools/frases-brief.md
+!/tools/vivo/
+/tools/vivo/*
+!/tools/vivo/*.mjs

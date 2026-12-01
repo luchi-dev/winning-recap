@@ -1,0 +1,60 @@
+# Guardia de los partidos en vivo: goles, rojas, figura, récords y videos nuevos de TNT.
+# Corre en los servers de GitHub, no en la compu. NO publica: deja los avisos en
+# winning.com.ar/iloveneuquen/vivo/eventos.txt. Leer TNT gasta crédito de X (una lectura por minuto).
+name: Partidos en vivo
+
+on:
+  workflow_dispatch:
+    inputs:
+      desde:
+        description: 'Desde qué hora, en UTC (ej. 2026-12-06T20:50:00Z)'
+        required: true
+      hasta:
+        description: 'Hasta qué hora, en UTC (máximo 5 h 45 desde que se prende)'
+        required: true
+      partidos:
+        description: 'game_id de los partidos, separados por espacio'
+        required: true
+      cuentas:
+        description: 'Cuentas de X a leer, separadas por coma'
+        required: false
+        default: 'TNTSportsAR'
+
+permissions:
+  contents: read
+
+# Nunca dos guardias juntas: se pisarían el registro y se gastaría el doble.
+concurrency:
+  group: partidos-en-vivo
+  cancel-in-progress: false
+
+jobs:
+  guardia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar la librería de X
+        run: |
+          mkdir -p "$RUNNER_TEMP/x" && cd "$RUNNER_TEMP/x" && npm init -y >/dev/null && npm install --no-audit --no-fund twitter-api-v2@1.29.1
+          echo "NODE_PATH=$RUNNER_TEMP/x/node_modules" >> "$GITHUB_ENV"
+      - name: Guardia
+        run: |
+          read -ra IDS <<< "$PARTIDOS"
+          VIVO_DIR="$RUNNER_TEMP/vivo" node tools/vivo/vigilar.mjs "$DESDE" "$HASTA" "${IDS[@]}"
+        env:
+          DESDE: ${{ inputs.desde }}
+          HASTA: ${{ inputs.hasta }}
+          PARTIDOS: ${{ inputs.partidos }}
+          CUENTAS: ${{ inputs.cuentas }}
+          BUCKET: s3://winning-com-ar/iloveneuquen
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: sa-east-1
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}
