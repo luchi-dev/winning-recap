@@ -3,7 +3,8 @@
  * reels-metricas.js — muestra cómo les va a los últimos reels de la cuenta de Instagram:
  * vistas, alcance, me gusta, comentarios, compartidos, guardados y tiempo medio de reproducción.
  *
- *   node reels-metricas.js [cantidad de publicaciones a mirar, 30 por defecto]
+ *   node reels-metricas.js [cantidad de publicaciones a mirar, 30 por defecto] [reels|todo]
+ *   Con "todo" también mide carruseles y fotos (las métricas propias de reels salen con error).
  *
  * Imprime una línea "METRICAS " + JSON por reel (para leerla desde el log del workflow).
  * Claves en el ambiente: IG_USER_ID, IG_ACCESS_TOKEN.
@@ -25,10 +26,11 @@ async function graph(ruta, params) {
   const { IG_USER_ID, IG_ACCESS_TOKEN } = process.env;
   if (!IG_USER_ID || !IG_ACCESS_TOKEN) throw new Error('faltan IG_USER_ID / IG_ACCESS_TOKEN');
   const cuantos = Number(process.argv[2]) || 30;
+  const todo = process.argv[3] === 'todo';
   const lista = await graph(`/${IG_USER_ID}/media`, { fields: 'id,permalink,timestamp,media_product_type,media_type,like_count,comments_count,caption', limit: String(cuantos) });
   for (const m of lista.data || []) {
-    if (m.media_product_type !== 'REELS') continue;
-    const fila = { link: m.permalink, hora: m.timestamp, likes_lista: m.like_count, comentarios_lista: m.comments_count, caption: (m.caption || '').split('\n')[0].slice(0, 70) };
+    if (!todo && m.media_product_type !== 'REELS') continue;
+    const fila = { tipo: m.media_type, link: m.permalink, hora: m.timestamp, likes_lista: m.like_count, comentarios_lista: m.comments_count, caption: (m.caption || '').split('\n')[0].slice(0, 70) };
     // cada métrica por separado: si una no existe para ese reel, las demás igual salen
     for (const k of METRICAS) {
       try { const d = await graph(`/${m.id}/insights`, { metric: k }); fila[k] = d.data && d.data[0] && d.data[0].values && d.data[0].values[0] ? d.data[0].values[0].value : null; }

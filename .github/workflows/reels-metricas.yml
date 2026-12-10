@@ -9,6 +9,10 @@ on:
         description: 'Cuántas publicaciones recientes mirar'
         required: false
         default: '30'
+      tipo:
+        description: 'reels = solo reels; todo = también carruseles y fotos'
+        required: false
+        default: 'reels'
 
 permissions:
   contents: read
@@ -27,6 +31,7 @@ jobs:
         with:
           node-version: 22
       - name: Métricas
-        run: node tools/reels-metricas.js "$CANTIDAD"
+        run: node tools/reels-metricas.js "$CANTIDAD" "$TIPO"
         env:
           CANTIDAD: ${{ inputs.cantidad }}
+          TIPO: ${{ inputs.tipo }}
