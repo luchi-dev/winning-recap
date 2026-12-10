@@ -138,6 +138,7 @@ async function publicarInstagram(caption, urls) {
       const h = (await graphIG(`/${IG_USER_ID}/media`, /.mp4$/i.test(u) ? { media_type: 'VIDEO', video_url: u, is_carousel_item: 'true' } : { image_url: u, is_carousel_item: 'true' }, 'POST')).id;
       await esperarContenedor(h);
       hijos.push(h);
+      log('Instagram: pieza ' + hijos.length + ' de ' + Math.min(urls.length, 20) + ' lista');
     }
     id = (await graphIG(`/${IG_USER_ID}/media`, { media_type: 'CAROUSEL', children: hijos.join(','), caption }, 'POST')).id;
     await esperarContenedor(id);
