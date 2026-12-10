@@ -134,7 +134,7 @@ async function publicarInstagram(caption, urls) {
     await esperarContenedor(id);
   } else {
     const hijos = [];
-    for (const u of urls.slice(0, 10)) {
+    for (const u of urls.slice(0, 20)) {
       const h = (await graphIG(`/${IG_USER_ID}/media`, /.mp4$/i.test(u) ? { media_type: 'VIDEO', video_url: u, is_carousel_item: 'true' } : { image_url: u, is_carousel_item: 'true' }, 'POST')).id;
       await esperarContenedor(h);
       hijos.push(h);

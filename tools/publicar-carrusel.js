@@ -104,7 +104,7 @@ async function publicarEnX(carpeta, base, placas, probar) {
     if (facebook && placas.some(n => /\.mp4$/i.test(n))) throw new Error('el carrusel tiene un video: a Facebook no se puede mandar así, publicar sin --facebook');
     // Con una sola placa sale como foto común (publicarInstagram acepta 1 a 10).
     if (placas.length < 1) throw new Error(`en carruseles/${carpeta}/ no hay JPG`);
-    if (placas.length > 10) throw new Error(`hay ${placas.length} placas e Instagram acepta hasta 10 por carrusel`);
+    if (placas.length > 20) throw new Error(`hay ${placas.length} placas e Instagram acepta hasta 20 por carrusel`);
     const caption = aws(['s3', 'cp', base + 'caption.txt', '-']).replace(/\r/g, '').trim();
     if (!caption) throw new Error('caption.txt está vacío');
     if (caption.length > 2200) throw new Error(`el caption tiene ${caption.length} caracteres e Instagram permite 2200`);
