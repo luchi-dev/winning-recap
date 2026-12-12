@@ -14,6 +14,9 @@ on:
       desde:
         description: 'Desde qué día (AAAA-MM-DD, máximo 7 días para atrás)'
         required: false
+      hasta:
+        description: 'Hasta qué día/hora (AAAA-MM-DD o ISO), para mirar una ventana vieja con archivo'
+        required: false
       archivo:
         description: 'Buscar en todo el historial (no solo 7 días) y listar todo por fecha'
         type: boolean
@@ -29,7 +32,7 @@ permissions:
 jobs:
   buscar:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,10 +45,11 @@ jobs:
       - name: Buscar
         run: |
           B=(); [ -n "$BUSQUEDAS" ] && IFS=';' read -ra B <<< "$BUSQUEDAS"
-          node tools/buscar-x.js ${DESDE:+--desde "$DESDE"} ${CITAS:+--citas "$CITAS"} $( [ "$ARCHIVO" = "true" ] && echo --archivo ) --max "$MAX" "${B[@]}"
+          node tools/buscar-x.js ${DESDE:+--desde "$DESDE"} ${HASTA:+--hasta "$HASTA"} ${CITAS:+--citas "$CITAS"} $( [ "$ARCHIVO" = "true" ] && echo --archivo ) --max "$MAX" "${B[@]}"
         env:
           BUSQUEDAS: ${{ inputs.busquedas }}
           DESDE: ${{ inputs.desde }}
+          HASTA: ${{ inputs.hasta }}
           CITAS: ${{ inputs.citas }}
           MAX: ${{ inputs.max }}
           ARCHIVO: ${{ inputs.archivo }}

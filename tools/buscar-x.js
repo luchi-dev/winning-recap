@@ -11,6 +11,8 @@ const { TwitterApi } = require('twitter-api-v2');
 const args = process.argv.slice(2);
 const opt = (k, def) => { const i = args.indexOf('--' + k); if (i < 0) return def; const v = args[i + 1]; args.splice(i, 2); return v; };
 const desde = opt('desde', null);
+// --hasta: fecha/hora final (para mirar una ventana vieja con --archivo).
+const hasta = opt('hasta', null);
 const max = Math.min(Number(opt('max', 100)), 500);
 // --citas id1,id2: en vez de buscar, lista quién citó esos tuits (quote tweets).
 const citas = (opt('citas', '') || '').split(',').filter(Boolean);
@@ -36,16 +38,19 @@ const busquedas = args.map(a => { const i = a.indexOf('='); return { nombre: a.s
   for (const b of busquedas) {
     const params = {
       max_results: Math.max(10, Math.min(max, 100)), ...(archivo ? {} : { sort_order: 'relevancy' }),
-      'tweet.fields': ['created_at', 'public_metrics', 'author_id'], expansions: ['author_id'], 'user.fields': ['username', 'public_metrics'],
+      'tweet.fields': ['created_at', 'public_metrics', 'author_id', 'attachments'], expansions: ['author_id', 'attachments.media_keys'],
+      'user.fields': ['username', 'public_metrics'], 'media.fields': ['type'],
     };
     if (desde) params.start_time = new Date(desde).toISOString();
+    if (hasta) params.end_time = new Date(hasta).toISOString();
     const pag = archivo ? await client.v2.searchAll(b.q + ' -is:retweet', params) : await client.v2.search(b.q + ' -is:retweet', params);
     const lista = [];
     for await (const t of pag) {
       const u = pag.includes.author(t) || {};
       const m = t.public_metrics || {};
       lista.push({ cuenta: u.username, seguidores: (u.public_metrics || {}).followers_count, fecha: t.created_at, texto: t.text.replace(/\s+/g, ' '),
-        likes: m.like_count, rt: m.retweet_count, citas: m.quote_count, resp: m.reply_count,
+        likes: m.like_count, rt: m.retweet_count, citas: m.quote_count, resp: m.reply_count, vistas: m.impression_count,
+        media: [...new Set((pag.includes.medias(t) || []).map(x => x.type))].join('+') || 'texto',
         puntaje: m.like_count + 2 * m.retweet_count + 2 * m.quote_count + m.reply_count, url: `https://x.com/${u.username}/status/${t.id}` });
       if (lista.length >= max) break;
     }
@@ -53,7 +58,7 @@ const busquedas = args.map(a => { const i = a.indexOf('='); return { nombre: a.s
     if (archivo) lista.sort((a, b) => a.fecha.localeCompare(b.fecha)); else lista.sort((a, b) => b.puntaje - a.puntaje);
     console.log(`\n===== ${b.nombre} (${lista.length} tuits) — ${b.q}`);
     for (const t of archivo ? lista : lista.slice(0, 10)) {
-      console.log(`\n♥${t.likes} 🔁${t.rt} 💬${t.resp} ❝${t.citas} | @${t.cuenta} (${t.seguidores} seg.) ${t.fecha}\n${t.texto}\n${t.url}`);
+      console.log(`\n♥${t.likes} 🔁${t.rt} 💬${t.resp} ❝${t.citas} 👁${t.vistas} [${t.media}] | @${t.cuenta} (${t.seguidores} seg.) ${t.fecha}\n${t.texto}\n${t.url}`);
     }
   }
   console.log(`\n[buscar-x] ${leidos} tuits leídos en total`);
