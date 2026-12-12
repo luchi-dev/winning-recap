@@ -43,16 +43,19 @@ const busquedas = args.map(a => { const i = a.indexOf('='); return { nombre: a.s
     };
     if (desde) params.start_time = new Date(desde).toISOString();
     if (hasta) params.end_time = new Date(hasta).toISOString();
-    const pag = archivo ? await client.v2.searchAll(b.q + ' -is:retweet', params) : await client.v2.search(b.q + ' -is:retweet', params);
+    // Un 503 de X no corta todo: si todavía no leyó nada reintenta (hasta 3 veces);
+    // si ya había leído, muestra lo que tiene y sigue con la próxima búsqueda.
     const lista = [];
-    for await (const t of pag) {
-      const u = pag.includes.author(t) || {};
-      const m = t.public_metrics || {};
-      lista.push({ cuenta: u.username, seguidores: (u.public_metrics || {}).followers_count, fecha: t.created_at, texto: t.text.replace(/\s+/g, ' '),
-        likes: m.like_count, rt: m.retweet_count, citas: m.quote_count, resp: m.reply_count, vistas: m.impression_count,
-        media: [...new Set((pag.includes.medias(t) || []).map(x => x.type))].join('+') || 'texto',
-        puntaje: m.like_count + 2 * m.retweet_count + 2 * m.quote_count + m.reply_count, url: `https://x.com/${u.username}/status/${t.id}` });
-      if (lista.length >= max) break;
+    for (let intento = 1; intento <= 3; intento++) {
+      try {
+        const pag = archivo ? await client.v2.searchAll(b.q + ' -is:retweet', params) : await client.v2.search(b.q + ' -is:retweet', params);
+        await leer(pag, lista);
+        break;
+      } catch (e) {
+        console.error(`[buscar-x] ${b.nombre}: error ${e.code || ''} ${e.data ? JSON.stringify(e.data) : e.message} (intento ${intento}, ${lista.length} leídos)`);
+        if (lista.length || intento === 3) break;
+        await new Promise(r => setTimeout(r, 10000 * intento));
+      }
     }
     leidos += lista.length;
     if (archivo) lista.sort((a, b) => a.fecha.localeCompare(b.fecha)); else lista.sort((a, b) => b.puntaje - a.puntaje);
@@ -63,3 +66,15 @@ const busquedas = args.map(a => { const i = a.indexOf('='); return { nombre: a.s
   }
   console.log(`\n[buscar-x] ${leidos} tuits leídos en total`);
 })().catch(e => { console.error('[buscar-x] error:', e.data ? JSON.stringify(e.data) : e.message); process.exit(1); });
+
+async function leer(pag, lista) {
+    for await (const t of pag) {
+      const u = pag.includes.author(t) || {};
+      const m = t.public_metrics || {};
+      lista.push({ cuenta: u.username, seguidores: (u.public_metrics || {}).followers_count, fecha: t.created_at, texto: t.text.replace(/\s+/g, ' '),
+        likes: m.like_count, rt: m.retweet_count, citas: m.quote_count, resp: m.reply_count, vistas: m.impression_count,
+        media: [...new Set((pag.includes.medias(t) || []).map(x => x.type))].join('+') || 'texto',
+        puntaje: m.like_count + 2 * m.retweet_count + 2 * m.quote_count + m.reply_count, url: `https://x.com/${u.username}/status/${t.id}` });
+      if (lista.length >= max) break;
+    }
+}
